@@ -42,6 +42,25 @@ jobs:
           sed -i "0,/^version = \".*\"/s//version = \"$VERSION\"/" app/src-tauri/Cargo.toml
           echo "Building copresence $VERSION"
 
+      - name: Release notes from CHANGELOG.md
+        id: notes
+        shell: bash
+        run: |
+          # the "## vX.Y.Z" section for this tag, up to the next "## " heading
+          NOTES=$(awk -v tag="## ${GITHUB_REF_NAME}" '$0==tag{on=1;next} /^## /{if(on)exit} on' CHANGELOG.md)
+          if [ -z "$(echo "$NOTES" | tr -d '[:space:]')" ]; then
+            echo "::error::CHANGELOG.md has no '## ${GITHUB_REF_NAME}' section. Add release notes before tagging."
+            exit 1
+          fi
+          {
+            echo 'body<<NOTES_EOF'
+            echo "$NOTES"
+            echo
+            echo '---'
+            echo 'Download the installer below. If you already have copresence, it will offer this update by itself.'
+            echo 'NOTES_EOF'
+          } >> "$GITHUB_OUTPUT"
+
       - name: Install the Tauri CLI
         working-directory: app
         run: npm ci
@@ -55,7 +74,7 @@ jobs:
           projectPath: app
           tagName: ${{ github.ref_name }}
           releaseName: copresence ${{ github.ref_name }}
-          releaseBody: Download the installer below. If you already have copresence, it will offer this update by itself.
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true

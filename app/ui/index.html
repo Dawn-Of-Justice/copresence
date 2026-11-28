@@ -146,7 +146,10 @@
   .banner { margin-bottom: 22px; padding: 12px 16px; border-radius: var(--r-md); background: var(--warn-soft); color: var(--warn); }
   [hidden] { display: none !important; }
   .update-bar { display: flex; align-items: center; gap: 16px; justify-content: space-between; margin-bottom: 24px; padding: 12px 14px 12px 18px; border-radius: var(--r-md); background: var(--brand-soft); color: var(--brand-text); }
-  .about-logo { width: 40px; height: 40px; flex: none; }
+  .about-logo { width: 40px; height: 40px; flex: none; align-self: flex-start; }
+  .whats-new { margin-top: 8px; font-size: 13px; }
+  .whats-new summary { cursor: pointer; color: var(--brand-text); }
+  .notes-body { margin-top: 8px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--sunk); white-space: pre-wrap; max-height: 220px; overflow-y: auto; color: var(--text); line-height: 1.55; }
   .row.about { padding-top: 16px; padding-bottom: 16px; }
   #about-version { color: var(--muted); font-weight: 400; margin-left: 4px; }
   .btn:disabled { opacity: .55; cursor: default; }
@@ -378,7 +381,8 @@
       <div class="group">
         <div class="row about">
           <img src="img/copresence.png" alt="" class="about-logo">
-          <div class="text"><span class="title">copresence <span id="about-version"></span></span><span class="desc" id="update-line">Checking for updates</span></div>
+          <div class="text"><span class="title">copresence <span id="about-version"></span></span><span class="desc" id="update-line">Checking for updates</span>
+            <details class="whats-new" id="update-notes" hidden><summary>What's new</summary><div class="notes-body" id="update-notes-body"></div></details></div>
           <button class="btn" id="update-btn">Check for updates</button>
         </div>
         <div class="row">
@@ -654,6 +658,12 @@ function renderUpdate() {
   const line = $('update-line'), btn = $('update-btn'), bar = $('update-bar');
   btn.disabled = U.state === 'checking' || U.state === 'installing';
   bar.hidden = U.state !== 'available';
+  // release notes from CHANGELOG.md, shown as plain text (markdown marks removed, footer dropped)
+  const notes = (U.notes || '').split(/
+---
+/)[0].replace(/\*\*/g, '').replace(/`/g, '').trim();
+  $('update-notes').hidden = !(U.state === 'available' && notes);
+  if (document.activeElement !== $('update-notes')) $('update-notes-body').textContent = notes;
   switch (U.state) {
     case 'available':
       line.textContent = `Version ${U.version} is ready to install.`;
