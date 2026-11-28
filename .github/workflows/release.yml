@@ -54,7 +54,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Reuse a draft left by an earlier run of this tag; never touch a published release.
-          existing=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\") | \"\(.id) \(.draft)\"" | head -n1)
+          # Moving a tag detaches its draft (GitHub renames it "untagged-…"), so match the draft by name too.
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\" or (.draft and .name == \"copresence $GITHUB_REF_NAME\")) | \"\(.id) \(.draft)\"" | head -n1)
           if [ -z "$existing" ]; then
             # take the id from the create response itself: the release list can lag behind a new draft
             id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
@@ -65,7 +66,7 @@ jobs:
           else
             id="${existing%% *}"
             echo "Reusing the draft release for $GITHUB_REF_NAME (re-run)"
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F body=@body.md > /dev/null
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -f tag_name="$GITHUB_REF_NAME" -F body=@body.md > /dev/null
           fi
           # without an id the builds would silently skip their uploads, so stop here instead
           if ! [[ "$id" =~ ^[0-9]+$ ]]; then
@@ -182,6 +183,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # address the draft by id and make sure it's attached to this tag before using tag-based commands
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/${{ needs.release.outputs.id }}" -f tag_name="$GITHUB_REF_NAME" > /dev/null
           awk -v tag="## ${GITHUB_REF_NAME}" '$0==tag{on=1;next} /^## /{if(on)exit} on' CHANGELOG.md > notes.md
           gh release download "$GITHUB_REF_NAME" --pattern '*.sig' --dir sigs
           node .github/scripts/latest-json.mjs "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" sigs notes.md latest.json
