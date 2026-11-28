@@ -53,19 +53,27 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          find_release() { gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\") | \"\(.id) \(.draft)\"" | head -n1; }
-          found=$(find_release)
-          if [ -z "$found" ]; then
-            gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "copresence $GITHUB_REF_NAME" --notes-file body.md
-            found=$(find_release)
-          elif [ "${found#* }" != "true" ]; then
+          # Reuse a draft left by an earlier run of this tag; never touch a published release.
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[] | select(.tag_name == \"$GITHUB_REF_NAME\") | \"\(.id) \(.draft)\"" | head -n1)
+          if [ -z "$existing" ]; then
+            # take the id from the create response itself: the release list can lag behind a new draft
+            id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$GITHUB_REF_NAME" -f name="copresence $GITHUB_REF_NAME" -F draft=true -F body=@body.md --jq .id)
+          elif [ "${existing#* }" != "true" ]; then
             echo "::error::Release $GITHUB_REF_NAME is already published. Tag a new version instead."
             exit 1
           else
+            id="${existing%% *}"
             echo "Reusing the draft release for $GITHUB_REF_NAME (re-run)"
-            gh release edit "$GITHUB_REF_NAME" --notes-file body.md
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F body=@body.md > /dev/null
           fi
-          echo "id=${found%% *}" >> "$GITHUB_OUTPUT"
+          # without an id the builds would silently skip their uploads, so stop here instead
+          if ! [[ "$id" =~ ^[0-9]+$ ]]; then
+            echo "::error::Couldn't create or find the draft release for $GITHUB_REF_NAME."
+            exit 1
+          fi
+          echo "Draft release id: $id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
 
   build:
     needs: release
