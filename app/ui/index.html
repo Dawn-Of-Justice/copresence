@@ -659,9 +659,7 @@ function renderUpdate() {
   btn.disabled = U.state === 'checking' || U.state === 'installing';
   bar.hidden = U.state !== 'available';
   // release notes from CHANGELOG.md, shown as plain text (markdown marks removed, footer dropped)
-  const notes = (U.notes || '').split(/
----
-/)[0].replace(/\*\*/g, '').replace(/`/g, '').trim();
+  const notes = (U.notes || '').split(/\r?\n---\r?\n/)[0].replace(/\*\*/g, '').replace(/`/g, '').trim();
   $('update-notes').hidden = !(U.state === 'available' && notes);
   if (document.activeElement !== $('update-notes')) $('update-notes-body').textContent = notes;
   switch (U.state) {
