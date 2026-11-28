@@ -33,12 +33,27 @@ fn open_settings(app: &AppHandle) {
         let _ = w.set_focus();
         return;
     }
-    let _ = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
+    let _w = WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
         .title("copresence")
         .inner_size(920.0, 680.0)
         .min_inner_size(760.0, 560.0)
         .center()
         .build();
+    // a menu-bar-only (accessory) app isn't brought forward by itself on macOS
+    #[cfg(target_os = "macos")]
+    if let Ok(w) = &_w { let _ = w.set_focus(); }
+}
+
+/// The tray icon: on macOS a monochrome template image (derived from assets/copresence.svg) that
+/// the menu bar tints for light and dark mode; elsewhere the colour app icon.
+fn tray_icon(app: &tauri::App) -> tauri::image::Image<'static> {
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app;
+        tauri::image::Image::from_bytes(include_bytes!("../icons/tray-template.png")).expect("tray icon")
+    }
+    #[cfg(not(target_os = "macos"))]
+    { app.default_window_icon().cloned().expect("icon").to_owned() }
 }
 
 fn quit(app: &AppHandle) {
@@ -77,6 +92,7 @@ fn get_state(app: AppHandle, engine: tauri::State<'_, Arc<Engine>>) -> Value {
     json!({
         "status": status, "config": cfg, "projects": projects, "agents": agents, "last7": last7, "streak": streak,
         "autostart": app.autolaunch().is_enabled().unwrap_or(false),
+        "platform": std::env::consts::OS, // "windows" | "macos" | "linux"
         "sharedClientId": config::SHARED_CLIENT_ID,
         "serverError": *engine.server_error.lock().unwrap(),
         "allItems": presence::ITEMS,
@@ -211,6 +227,12 @@ fn open_repo(app: AppHandle, page: Option<String>) -> Result<(), String> {
 }
 
 pub fn run() {
+    // WebKitGTK's DMA-BUF renderer leaves the window blank on some GPU/Wayland setups (NVIDIA
+    // especially). The settings window is small and static, so the plain renderer costs nothing.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| open_settings(app)))
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--background"])))
@@ -219,6 +241,10 @@ pub fn run() {
         .manage(Updates::new())
         .invoke_handler(tauri::generate_handler![get_state, set_config, set_pause, set_project_mode, set_agent, set_autostart, crew_join, crew_leave, crew_members, update_status, check_updates, install_update, open_repo])
         .setup(|app| {
+            // menu-bar app: no Dock icon, no app switcher entry
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+
             let engine = Engine::new();
             app.manage(engine.clone());
 
@@ -230,11 +256,14 @@ pub fn run() {
             let update_item = MenuItem::with_id(app, "update", "Check for updates", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit copresence", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&status, &PredefinedMenuItem::separator(app)?, &pause, &settings, &update_item, &PredefinedMenuItem::separator(app)?, &quit_item])?;
+            // macOS: clicking a menu-bar item opens its menu. Windows: left click opens Settings,
+            // right click the menu. Linux (AppIndicator): any click opens the menu.
             let tray = TrayIconBuilder::with_id("main")
-                .icon(app.default_window_icon().cloned().expect("icon"))
+                .icon(tray_icon(app))
+                .icon_as_template(cfg!(target_os = "macos"))
                 .tooltip("copresence")
                 .menu(&menu)
-                .show_menu_on_left_click(false)
+                .show_menu_on_left_click(cfg!(target_os = "macos"))
                 .on_menu_event(|app, ev| match ev.id().as_ref() {
                     "pause" => {
                         let now = !b(&config::load(), &["presence", "paused"]);
@@ -246,6 +275,7 @@ pub fn run() {
                     _ => {}
                 })
                 .on_tray_icon_event(|tray, ev| {
+                    if cfg!(target_os = "macos") { return; }
                     if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = ev {
                         open_settings(tray.app_handle());
                     }

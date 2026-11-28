@@ -41,19 +41,50 @@ impl<T: AsyncRead + AsyncWrite + Send + Unpin> Stream for T {}
 
 fn candidates() -> Vec<String> {
     if let Ok(p) = std::env::var("COPRESENCE_DISCORD_IPC_PATH") { return vec![p]; }
-    let mut out = vec![];
     if cfg!(windows) {
-        for i in 0..10 { out.push(format!(r"\\.\pipe\discord-ipc-{i}")); }
-        return out;
+        return (0..10).map(|i| format!(r"\\.\pipe\discord-ipc-{i}")).collect();
     }
-    let mut bases: Vec<String> = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"].iter().filter_map(|k| std::env::var(k).ok()).collect();
+    unix_candidates(&unix_bases())
+}
+
+/// Where Discord puts its socket: $XDG_RUNTIME_DIR on Linux (/run/user/<uid> when unset),
+/// $TMPDIR on macOS (the per-user /var/folders/… dir; asked from the OS when TMPDIR is missing,
+/// e.g. under launchd), then /tmp.
+#[cfg(unix)]
+fn unix_bases() -> Vec<String> {
+    let mut bases: Vec<String> = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"].iter()
+        .filter_map(|k| std::env::var(k).ok()).filter(|v| !v.is_empty()).collect();
+    #[cfg(target_os = "linux")]
+    bases.push(format!("/run/user/{}", unsafe { libc::getuid() }));
+    #[cfg(target_os = "macos")]
+    if let Some(t) = darwin_user_temp_dir() { bases.push(t); }
     bases.push("/tmp".into());
-    bases.dedup();
+    let mut seen = std::collections::HashSet::new();
+    bases.into_iter().map(|b| b.trim_end_matches('/').to_string()).filter(|b| !b.is_empty() && seen.insert(b.clone())).collect()
+}
+#[cfg(not(unix))]
+fn unix_bases() -> Vec<String> { vec![] }
+
+#[cfg(target_os = "macos")]
+fn darwin_user_temp_dir() -> Option<String> {
+    let mut buf = vec![0u8; 1024];
+    let n = unsafe { libc::confstr(libc::_CS_DARWIN_USER_TEMP_DIR, buf.as_mut_ptr() as *mut libc::c_char, buf.len()) };
+    if n == 0 || n > buf.len() { return None; }
+    buf.truncate(n - 1); // drop the NUL
+    String::from_utf8(buf).ok()
+}
+
+/// Every socket path to try, in order: ipc-0 in each place first, then ipc-1, and so on. Covers
+/// the regular app, Flatpak (Discord, Canary, Vesktop) and Snap installs.
+fn unix_candidates(bases: &[String]) -> Vec<String> {
+    const SUBS: [&str; 7] = [
+        "", "app/com.discordapp.Discord/", "app/com.discordapp.DiscordCanary/", "app/dev.vencord.Vesktop/",
+        ".flatpak/dev.vencord.Vesktop/xdg-run/", "snap.discord/", "snap.discord-canary/",
+    ];
+    let mut out = vec![];
     for i in 0..10 {
-        for b in &bases {
-            for sub in ["", "app/com.discordapp.Discord/", "snap.discord/", ".flatpak/dev.vencord.Vesktop/xdg-run/"] {
-                out.push(format!("{}/{}discord-ipc-{}", b.trim_end_matches('/'), sub, i));
-            }
+        for b in bases {
+            for sub in SUBS { out.push(format!("{b}/{sub}discord-ipc-{i}")); }
         }
     }
     out
@@ -172,4 +203,30 @@ async fn session(stream: Box<dyn Stream>, rx: &mut watch::Receiver<Desired>, sta
         }
     }
     reader.abort();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn unix_socket_candidates() {
+        let c = unix_candidates(&["/run/user/1000".into(), "/tmp".into()]);
+        assert_eq!(c[0], "/run/user/1000/discord-ipc-0");
+        assert!(c.contains(&"/run/user/1000/app/com.discordapp.Discord/discord-ipc-0".into()));
+        assert!(c.contains(&"/run/user/1000/snap.discord/discord-ipc-0".into()));
+        assert!(c.contains(&"/tmp/discord-ipc-9".into()));
+        // every ipc-0 path comes before any ipc-1 path
+        let last0 = c.iter().rposition(|p| p.ends_with("-0")).unwrap();
+        let first1 = c.iter().position(|p| p.ends_with("-1")).unwrap();
+        assert!(last0 < first1);
+    }
+    #[cfg(unix)]
+    #[test]
+    fn unix_bases_are_clean() {
+        let b = unix_bases();
+        assert!(b.iter().any(|p| p == "/tmp"));
+        assert!(b.iter().all(|p| !p.ends_with('/') && !p.is_empty()));
+        let mut d = b.clone(); d.sort(); d.dedup();
+        assert_eq!(d.len(), b.len());
+    }
 }

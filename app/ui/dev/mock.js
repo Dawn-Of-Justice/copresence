@@ -37,7 +37,7 @@
       { id: 'opencode', name: 'OpenCode', detected: false, installed: false, file: '' },
     ],
     last7: Array.from({ length: 7 }, (_, i) => ({ day: new Date(now - (6 - i) * 864e5).toISOString().slice(0, 10), agentMs: [0, 1.2, 3.1, 0.4, 2.2, 6.8, 5.1][i] * 3600000, prompts: [0, 12, 40, 5, 22, 96, 117][i] })),
-    streak: 3, autostart: false, sharedClientId: '1576130799433023662', serverError: null,
+    streak: 3, autostart: false, platform: 'windows', sharedClientId: '1576130799433023662', serverError: null,
     allItems: ['project', 'agents', 'autonomous', 'plan', 'files', 'lines', 'prs', 'streak', 'tokens', 'tokensToday', 'timeToday', 'promptsToday', 'tools', 'model'],
     itemPreview: {
       project: { live: 'In my-app', example: 'In my-app' }, agents: { live: '+1 agent active', example: '+1 agent active' },

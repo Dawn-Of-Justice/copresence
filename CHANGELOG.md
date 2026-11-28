@@ -2,6 +2,19 @@
 
 Each version's section becomes its GitHub release notes, and the app shows it when it offers the update. Add a section here before tagging a release.
 
+## Unreleased
+
+**macOS and Linux**
+- copresence now runs on macOS (one app for Apple silicon and Intel, as a `.dmg`) and Linux (`.AppImage` and `.deb` for x86_64), alongside Windows. Each release has all three, and installed apps update themselves the same way.
+- On macOS it lives in the menu bar, with an icon that follows light and dark menu bars and no Dock icon.
+- On Linux it finds Discord's regular, Flatpak and Snap versions.
+- The settings window says "Start at login" and describes where copresence lives on your system.
+
+**Known limits**
+- The macOS app isn't notarized by Apple yet. The first time, right-click it in Applications and choose Open, or on macOS 15 and later use System Settings → Privacy & Security → Open Anyway.
+- On Linux the tray icon needs AppIndicator support. KDE Plasma and Ubuntu have it; other GNOME desktops need the AppIndicator extension. Clicking the icon opens its menu, not the settings window.
+- Linux builds are x86_64 only. The `.deb` asks for your password to install an update.
+
 ## v0.1.0
 
 The first release of copresence: your AI coding agent's live status on Discord.

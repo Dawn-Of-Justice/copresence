@@ -33,7 +33,7 @@ docs/                     screenshots and the Node CLI guide
 
 ## Setting up
 
-You need Rust (stable), Node.js 20+ and, on Windows, the Visual Studio C++ Build Tools (the "Desktop development with C++" workload).
+You need Rust (stable), Node.js 20+ and your system's [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/): on Windows the Visual Studio C++ Build Tools (the "Desktop development with C++" workload), on macOS the Xcode command line tools, on Linux WebKitGTK 4.1 and `libayatana-appindicator3-dev`.
 
 ```sh
 cd app
@@ -74,6 +74,6 @@ Please add a test with any change to how payloads are read (`normalize.rs`), how
 
 ## Releases (maintainers)
 
-Releases come from version tags. Pushing `v0.2.0` runs `.github/workflows/release.yml`, which sets the version, builds and signs the Windows installer, and publishes a GitHub Release with `latest.json`. Installed apps then offer the update. The signing key lives in the maintainer's password manager and in the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; it is never committed. See [app/README.md](app/README.md#releasing-and-updates).
+Releases come from version tags. Pushing `v0.2.0` runs `.github/workflows/release.yml`, which sets the version, builds and signs the Windows, macOS and Linux installers, and publishes a GitHub Release with `latest.json`. To check that all three still build without releasing anything, run the workflow by hand from the Actions tab (Release → Run workflow) on your branch. Installed apps then offer the update. The signing key lives in the maintainer's password manager and in the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; it is never committed. See [app/README.md](app/README.md#releasing-and-updates).
 
 By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).

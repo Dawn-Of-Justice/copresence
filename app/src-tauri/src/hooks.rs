@@ -67,6 +67,13 @@ fn write_shim(port: u16) -> std::io::Result<()> {
     Ok(())
 }
 
+/// The launcher needs curl. Windows 10+ and macOS ship it; a minimal Linux install may not.
+fn has_curl() -> bool {
+    if cfg!(windows) { return true; }
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::split_paths(&path).chain(["/usr/bin".into(), "/bin".into(), "/usr/local/bin".into()]).any(|d| d.join("curl").is_file())
+}
+
 fn sq(s: &str) -> String { format!("'{}'", s.replace('\'', "'\\''")) }
 
 /// powershell = Cursor on Windows (runs hooks through PowerShell)
@@ -300,6 +307,9 @@ pub fn install(id: &str, port: u16) -> Result<Outcome, String> {
         "opencode" => OPENCODE_PLUGIN.replace("__URL__", &serde_json::to_string(&format!("http://{HOST}:{port}/v1/hook/opencode")).unwrap()),
         _ => return Err("unknown agent".into()),
     };
+    if matches!(id, "codex" | "cursor" | "gemini") && !has_curl() {
+        warnings.push("curl wasn't found. Install it (for example with your package manager) so this agent can report its status.".into());
+    }
     let cur = std::fs::read_to_string(&a.file).ok();
     let changed = cur.as_deref() != Some(next.as_str());
     let mut bak = None;
@@ -350,5 +360,20 @@ mod tests {
         assert!(a.contains("[features] # copresence\nhooks = true # copresence"));
         assert_eq!(codex_strip(&a), bare);
         assert!(codex_apply("[hooks]\nPreToolUse = []\n").is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn posix_launcher() {
+        let sh = shim_content(47873);
+        assert!(sh.starts_with("#!/bin/sh\n"));
+        assert!(sh.contains("curl -s -m 2"));
+        assert!(sh.contains("http://127.0.0.1:47873/v1/hook/$A"));
+        assert!(!sh.contains('\r'));
+        assert!(shim_path().ends_with("bin/copresence-hook"));
+        // POSIX agents (Cursor included) get a single-quoted path, never the PowerShell form
+        let cmd = shim_cmd("cursor", true);
+        assert!(cmd.starts_with('\'') && cmd.ends_with("' fast cursor"));
+        assert_eq!(sq("/a b/it's"), r"'/a b/it'\''s'");
     }
 }
