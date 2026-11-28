@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>copresence</title>
+<style>
+  :root {
+    --bg: #f4f4f7; --surface: #ffffff; --sunk: #ececf1; --line: #e2e2e9;
+    --text: #17181f; --muted: #646572; --faint: #9a9ba8;
+    --brand: #4b3fd1; --brand-soft: #ebe9fb; --brand-text: #3a2fb8;
+    --live: #1f9d62; --live-soft: #e3f5ec; --warn: #a96500; --warn-soft: #fbf0dc; --danger: #c0362c;
+    --card: #1f2029; --card-2: #2a2b36; --card-text: #f1f1f5; --card-muted: #b3b4c2;
+    --r-lg: 14px; --r-md: 10px; --r-sm: 7px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111218; --surface: #191a22; --sunk: #14151c; --line: #272833;
+      --text: #ececf2; --muted: #9d9eab; --faint: #6c6d7a;
+      --brand: #8e85ff; --brand-soft: #262447; --brand-text: #b3adff;
+      --live: #3dd68c; --live-soft: #173326; --warn: #f0b04a; --warn-soft: #3a2c12; --danger: #ff7a70;
+      --card: #23242f; --card-2: #2d2e3b;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0; display: grid; grid-template-columns: 216px minmax(0, 1fr);
+    font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+  /* ---------- navigation ---------- */
+  nav { display: flex; flex-direction: column; padding: 22px 14px 18px; border-right: 1px solid var(--line); background: var(--surface); }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 24px; font: 600 16px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -0.01em; }
+  .brand img { width: 28px; height: 28px; }
+  nav button.tab {
+    all: unset; display: flex; align-items: center; gap: 11px; padding: 0 10px; height: 36px; border-radius: var(--r-sm);
+    color: var(--muted); cursor: pointer; margin-bottom: 2px;
+  }
+  nav button.tab svg { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  nav button.tab:hover { background: var(--sunk); color: var(--text); }
+  nav button.tab.on { background: var(--brand-soft); color: var(--brand-text); font-weight: 600; }
+  nav button.tab:focus-visible { outline: 2px solid var(--brand); }
+  .nav-foot { margin-top: auto; padding: 14px 10px 0; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); display: grid; gap: 4px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); margin-right: 7px; vertical-align: 1px; }
+  .dot.live { background: var(--live); box-shadow: 0 0 0 3px var(--live-soft); }
+  .dot.warn { background: var(--warn); }
+
+  /* ---------- page ---------- */
+  main { overflow-y: auto; }
+  .page { display: none; max-width: 680px; padding: 34px 44px 56px; }
+  .page.on { display: block; }
+  h1 { margin: 0; font: 600 24px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -0.015em; }
+  .lede { margin: 6px 0 28px; color: var(--muted); }
+  .section { margin-top: 36px; }
+  .section > h2 { margin: 0 0 4px; font: 600 15px/1.3 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+  .section > .hint { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  .section > h2 + .group { margin-top: 12px; }
+
+  .group { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+  .row { display: flex; align-items: center; gap: 16px; padding: 14px 18px; min-height: 58px; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row .text { flex: 1; min-width: 0; }
+  .row .title { display: block; }
+  .row .desc { display: block; color: var(--muted); font-size: 12.5px; margin-top: 1px; }
+  .row .desc.path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .empty { padding: 22px 18px; color: var(--muted); }
+
+  /* ---------- controls ---------- */
+  .switch { position: relative; width: 40px; height: 24px; flex: none; }
+  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; z-index: 1; }
+  .switch span { position: absolute; inset: 0; border-radius: 24px; background: var(--line); transition: background .15s; }
+  .switch span::after { content: ""; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .15s; }
+  .switch input:checked + span { background: var(--brand); }
+  .switch input:checked + span::after { transform: translateX(16px); }
+  .switch input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .switch input:disabled { cursor: default; }
+  .switch input:disabled + span { opacity: .45; }
+
+  .seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--sunk); border-radius: var(--r-md); flex: none; }
+  .seg button { border: 0; background: transparent; color: var(--muted); padding: 5px 12px; border-radius: var(--r-sm); cursor: pointer; font-size: 13px; }
+  .seg button:hover { color: var(--text); }
+  .seg button.on { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+
+  select, input[type=text], input[type=number] {
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 7px 10px; min-height: 34px;
+  }
+  input[type=number] { width: 74px; }
+  .unit { color: var(--muted); font-size: 13px; margin-left: -8px; }
+  .btn { border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-sm); padding: 7px 14px; cursor: pointer; }
+  .btn:hover { border-color: var(--faint); }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+  .btn.quiet { border-color: transparent; color: var(--muted); }
+  .btn.quiet:hover { color: var(--text); background: var(--sunk); }
+  .icon-btn { border: 0; background: transparent; color: var(--muted); width: 30px; height: 30px; border-radius: var(--r-sm); cursor: pointer; display: grid; place-items: center; }
+  .icon-btn:hover:not(:disabled) { background: var(--sunk); color: var(--text); }
+  .icon-btn:disabled { opacity: .3; cursor: default; }
+  .icon-btn svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .tag { font-size: 12px; padding: 3px 10px; border-radius: 20px; background: var(--sunk); color: var(--muted); flex: none; white-space: nowrap; }
+  .tag.live { background: var(--live-soft); color: var(--live); }
+  .tag.warn { background: var(--warn-soft); color: var(--warn); }
+  .tag.brand { background: var(--brand-soft); color: var(--brand-text); }
+
+  /* ---------- the Discord card preview (the one loud thing) ---------- */
+  .preview { background: var(--card); color: var(--card-text); border-radius: 16px; padding: 18px 20px 20px; }
+  .preview .head { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: var(--card-muted); margin-bottom: 12px; }
+  .preview .head .dot { box-shadow: none; }
+  .preview .body { display: flex; gap: 16px; align-items: center; }
+  .preview img { width: 88px; height: 88px; border-radius: 12px; flex: none; background: var(--card-2); }
+  .preview .lines { min-width: 0; display: grid; gap: 2px; }
+  .preview .app { font-weight: 600; font-size: 15px; }
+  .preview .l1, .preview .l2, .preview .time { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .preview .l2, .preview .time { color: var(--card-muted); font-size: 13.5px; }
+  .preview.small img { width: 64px; height: 64px; }
+  .anno { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--card-2); font-size: 12.5px; color: var(--card-muted); }
+  .anno b { color: var(--card-text); font-weight: 600; }
+
+  /* ---------- status line builder ---------- */
+  .order .pos { width: 22px; height: 22px; border-radius: 50%; background: var(--brand-soft); color: var(--brand-text); font-size: 12px; font-weight: 600; display: grid; place-items: center; flex: none; }
+  .order .row.spare .pos { background: var(--sunk); color: var(--faint); }
+  .order .row.spare .title { color: var(--muted); }
+  .order .sample { color: var(--muted); font-size: 12.5px; }
+  .order .sample.example { font-style: italic; }
+  .spare-note { padding: 8px 18px; font-size: 12px; color: var(--faint); border-top: 1px dashed var(--line); background: var(--sunk); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px dashed var(--faint); background: transparent; color: var(--text); border-radius: 20px; padding: 6px 13px 6px 10px; cursor: pointer; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+  .chip:hover { border-style: solid; border-color: var(--brand); color: var(--brand-text); }
+  .chip svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; }
+
+  /* ---------- stats ---------- */
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 16px 16px 14px; }
+  .tile b { display: block; font: 600 24px/1.15 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -0.01em; }
+  .tile span { color: var(--muted); font-size: 12.5px; }
+  .chart { display: flex; align-items: flex-end; gap: 10px; height: 150px; padding: 18px 20px 12px; }
+  .chart .col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; height: 100%; font-size: 12px; color: var(--muted); }
+  .chart .bar { width: 100%; max-width: 44px; border-radius: 6px 6px 2px 2px; background: var(--brand); min-height: 3px; }
+  .chart .col.today span { color: var(--text); font-weight: 600; }
+
+  .banner { margin-bottom: 22px; padding: 12px 16px; border-radius: var(--r-md); background: var(--warn-soft); color: var(--warn); }
+  [hidden] { display: none !important; }
+  .update-bar { display: flex; align-items: center; gap: 16px; justify-content: space-between; margin-bottom: 24px; padding: 12px 14px 12px 18px; border-radius: var(--r-md); background: var(--brand-soft); color: var(--brand-text); }
+  .about-logo { width: 40px; height: 40px; flex: none; }
+  .row.about { padding-top: 16px; padding-bottom: 16px; }
+  #about-version { color: var(--muted); font-weight: 400; margin-left: 4px; }
+  .btn:disabled { opacity: .55; cursor: default; }
+  .group.after-card { margin-top: 16px; }
+  .row.bare { padding: 14px 2px 0; min-height: 0; }
+  .section.first { margin-top: 0; }
+  input.wide { width: 260px; }
+  input.mid { width: 190px; }
+  .actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+  .err { color: var(--danger); font-size: 13px; margin: 10px 2px 0; min-height: 1em; }
+  .fine { color: var(--faint); font-size: 12.5px; margin-top: 14px; }
+</style>
+</head>
+<body>
+<nav aria-label="Settings sections">
+  <div class="brand"><img src="img/copresence.png" alt="">copresence</div>
+  <button class="tab on" data-tab="status"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>Status</button>
+  <button class="tab" data-tab="card"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 10h7M7 14h10"/></svg>Card</button>
+  <button class="tab" data-tab="stats"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Stats</button>
+  <button class="tab" data-tab="privacy"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Privacy</button>
+  <button class="tab" data-tab="agents"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 7V4M9 13h.01M15 13h.01"/></svg>Agents</button>
+  <button class="tab" data-tab="crew"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14.5 15.3A4.5 4.5 0 0 1 21 19"/></svg>Crew</button>
+  <button class="tab" data-tab="general"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>General</button>
+  <div class="nav-foot"><div id="nav-state"><span class="dot"></span>Starting</div><div id="ver"></div></div>
+</nav>
+
+<main>
+  <!-- ================= Status ================= -->
+  <section class="page on" id="status">
+    <div class="banner" id="banner" hidden></div>
+    <div class="update-bar" id="update-bar" hidden>
+      <span id="update-bar-text">A new version is available.</span>
+      <button class="btn primary" id="update-bar-btn">Install update</button>
+    </div>
+    <h1>Status</h1>
+    <p class="lede">What your friends see on Discord right now.</p>
+
+    <div class="preview" aria-live="polite">
+      <div class="head"><span id="pv-kind">Playing</span><span id="pv-live"><span class="dot"></span>Not shown</span></div>
+      <div class="body">
+        <img id="pv-img" src="img/copresence.png" alt="">
+        <div class="lines">
+          <div class="app" id="pv-app">Coding with AI</div>
+          <div class="l1" id="pv-l1">No active agents</div>
+          <div class="l2" id="pv-l2">Your card appears when an agent starts working</div>
+          <div class="time" id="pv-time"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="group after-card">
+      <div class="row">
+        <div class="text"><span class="title">Share my status</span><span class="desc">Turn off to hide copresence from Discord. Agents keep working as normal.</span></div>
+        <label class="switch"><input type="checkbox" id="share" aria-label="Share my status"><span></span></label>
+      </div>
+      <div class="row">
+        <div class="text"><span class="title">Discord</span><span class="desc" id="discord-desc">Needs the Discord desktop app</span></div>
+        <span class="tag" id="discord-tag">Checking</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Agents working now</h2>
+      <div class="group" id="sessions"></div>
+    </div>
+  </section>
+
+  <!-- ================= Card ================= -->
+  <section class="page" id="card">
+    <h1>Card</h1>
+    <p class="lede">Choose what your Discord card says. Changes show up here right away.</p>
+
+    <div class="preview small">
+      <div class="head"><span id="cv-kind">Playing</span><span>Preview</span></div>
+      <div class="body">
+        <img id="cv-img" src="img/claude-code.png" alt="">
+        <div class="lines">
+          <div class="app">Coding with AI</div>
+          <div class="l1" id="cv-l1">Claude Code · Editing code</div>
+          <div class="l2" id="cv-l2"></div>
+        </div>
+      </div>
+      <div class="anno">
+        <b>First line</b><span>The agent and what it's doing. Updates by itself.</span>
+        <b>Second line</b><span>The items you choose below, in order.</span>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Second line</h2>
+      <p class="hint">Items with nothing to show yet are skipped, so the next one moves up.</p>
+      <div class="group order" id="order"></div>
+      <div class="row bare">
+        <div class="text"><span class="title">Show at most</span></div>
+        <div class="seg" id="max-items" role="group" aria-label="Show at most"></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Add items</h2>
+      <p class="hint">Click an item to add it to the end of the list.</p>
+      <div class="chips" id="chips"></div>
+    </div>
+
+    <div class="section">
+      <h2>Activity</h2>
+      <div class="group">
+        <div class="row">
+          <div class="text"><span class="title">Shown as</span><span class="desc">The word before the app name on your card</span></div>
+          <div class="seg" id="activity-type" role="group" aria-label="Shown as"></div>
+        </div>
+        <div class="row">
+          <div class="text"><span class="title">Next to your name in member lists</span></div>
+          <select data-cfg="discord.statusDisplayType" data-num aria-label="Next to your name in member lists">
+            <option value="0">App name</option><option value="2">First line</option><option value="1">Second line</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Timing</h2>
+      <div class="group">
+        <div class="row"><div class="text"><span class="title">Count a prompt as autonomous after</span><span class="desc">For the Autonomous item</span></div><input type="number" min="1" max="120" data-cfg="presence.autopilotMinutes" data-num aria-label="Minutes"><span class="unit">min</span></div>
+        <div class="row"><div class="text"><span class="title">Clear the card when agents are idle for</span></div><input type="number" min="1" max="240" data-cfg="presence.clearAfterIdleMinutes" data-num aria-label="Minutes"><span class="unit">min</span></div>
+        <div class="row"><div class="text"><span class="title">Switch between agents every</span><span class="desc">When more than one agent is working</span></div><input type="number" min="5" max="300" data-cfg="presence.rotateSeconds" data-num aria-label="Seconds"><span class="unit">sec</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Stats ================= -->
+  <section class="page" id="stats">
+    <h1>Stats</h1>
+    <p class="lede">Counted on this computer. Nothing here is sent anywhere.</p>
+    <div class="tiles">
+      <div class="tile"><b id="s-time">0m</b><span>Agent time today</span></div>
+      <div class="tile"><b id="s-prompts">0</b><span>Prompts today</span></div>
+      <div class="tile"><b id="s-tokens">0</b><span>Tokens today</span></div>
+      <div class="tile"><b id="s-streak">0</b><span>Day streak</span></div>
+    </div>
+    <div class="section">
+      <h2>Agent time, last 7 days</h2>
+      <div class="group"><div class="chart" id="chart"></div></div>
+    </div>
+  </section>
+
+  <!-- ================= Privacy ================= -->
+  <section class="page" id="privacy">
+    <h1>Privacy</h1>
+    <p class="lede">By default your card never names a project, file or command.</p>
+    <div class="section first">
+      <h2>Projects</h2>
+      <p class="hint">Public shows the project and file names. Hidden shows only "Coding".</p>
+      <div class="group" id="projects"></div>
+    </div>
+    <div class="section">
+      <h2>For every other project</h2>
+      <div class="group">
+        <div class="row"><div class="text"><span class="title">Show project names</span></div><label class="switch"><input type="checkbox" data-cfg="privacy.showProjectName" aria-label="Show project names"><span></span></label></div>
+        <div class="row"><div class="text"><span class="title">Show file names</span><span class="desc">For example "Editing auth.ts"</span></div><label class="switch"><input type="checkbox" data-cfg="privacy.showFileNames" aria-label="Show file names"><span></span></label></div>
+        <div class="row"><div class="text"><span class="title">Show program names</span><span class="desc">For example "Running cargo". Full commands are never shown.</span></div><label class="switch"><input type="checkbox" data-cfg="privacy.showCommands" aria-label="Show program names"><span></span></label></div>
+        <div class="row"><div class="text"><span class="title">Show the model</span><span class="desc">When someone hovers over the agent's icon</span></div><label class="switch"><input type="checkbox" data-cfg="privacy.showModel" aria-label="Show the model"><span></span></label></div>
+        <div class="row"><div class="text"><span class="title">Show token counts</span></div><label class="switch"><input type="checkbox" data-cfg="privacy.showTokens" aria-label="Show token counts"><span></span></label></div>
+      </div>
+    </div>
+    <div class="section">
+      <h2>Hidden projects</h2>
+      <div class="group">
+        <div class="row">
+          <div class="text"><span class="title">While you work in a hidden project, show</span></div>
+          <div class="seg" id="hidden-mode" role="group" aria-label="Hidden projects show"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= Agents ================= -->
+  <section class="page" id="agents">
+    <h1>Agents</h1>
+    <p class="lede">Pick which coding agents report to copresence. Restart an agent after you change it.</p>
+    <div class="group" id="agent-list"></div>
+    <p class="err" id="agent-err"></p>
+    <p class="fine">copresence adds its own hooks to each agent's settings file and backs the file up first. Turning an agent off removes only copresence's entries.</p>
+  </section>
+
+  <!-- ================= Crew ================= -->
+  <section class="page" id="crew">
+    <h1>Crew</h1>
+    <p class="lede">See friends' live agents and a daily leaderboard. Crew members see the same text as your Discord card, nothing more.</p>
+    <div id="crew-out">
+      <div class="group">
+        <div class="row"><div class="text"><span class="title">Relay server</span><span class="desc">The address your crew shares</span></div><input type="text" id="crew-server" placeholder="https://relay.example.com" class="wide" aria-label="Relay server"></div>
+        <div class="row"><div class="text"><span class="title">Crew code</span><span class="desc">Leave empty to start a new crew</span></div><input type="text" id="crew-code" placeholder="k3f9x8q2abcd" class="wide" aria-label="Crew code"></div>
+        <div class="row"><div class="text"><span class="title">Your name</span></div><input type="text" id="crew-name" maxlength="32" class="wide" aria-label="Your name"></div>
+      </div>
+      <div class="actions"><button class="btn primary" id="crew-go">Join crew</button></div>
+    </div>
+    <div id="crew-in" hidden>
+      <div class="group">
+        <div class="row"><div class="text"><span class="title">Invite link</span><span class="desc" id="crew-invite"></span></div><button class="btn" id="crew-copy">Copy link</button><button class="btn quiet" id="crew-leave">Leave crew</button></div>
+      </div>
+      <div class="section"><h2>Members</h2><div class="group" id="crew-members"><div class="empty">Loading members</div></div></div>
+    </div>
+    <p class="err" id="crew-err"></p>
+  </section>
+
+  <!-- ================= General ================= -->
+  <section class="page" id="general">
+    <h1>General</h1>
+    <p class="lede">copresence lives in the system tray. Closing this window doesn't stop it.</p>
+    <div class="group">
+      <div class="row"><div class="text"><span class="title">Start with Windows</span><span class="desc">Otherwise open copresence from the Start menu after a restart</span></div><label class="switch"><input type="checkbox" id="autostart" aria-label="Start with Windows"><span></span></label></div>
+    </div>
+    <div class="section">
+      <h2>Advanced</h2>
+      <div class="group">
+        <div class="row">
+          <div class="text"><span class="title">Use my own Discord app</span><span class="desc">For a custom "Playing" name and your own images. Most people leave this off.</span></div>
+          <label class="switch"><input type="checkbox" id="own-app" aria-label="Use my own Discord app"><span></span></label>
+        </div>
+        <div class="row" id="own-app-row" hidden>
+          <div class="text"><span class="title">Application ID</span><span class="desc">From discord.com/developers, under General Information</span></div>
+          <input type="text" id="client-id" class="mid" inputmode="numeric" placeholder="Paste the ID" aria-label="Application ID">
+        </div>
+      </div>
+    </div>
+    <div class="section">
+      <h2>About</h2>
+      <div class="group">
+        <div class="row about">
+          <img src="img/copresence.png" alt="" class="about-logo">
+          <div class="text"><span class="title">copresence <span id="about-version"></span></span><span class="desc" id="update-line">Checking for updates</span></div>
+          <button class="btn" id="update-btn">Check for updates</button>
+        </div>
+        <div class="row">
+          <div class="text"><span class="title">Check for updates automatically</span><span class="desc">Once at start and every 6 hours. Updates only install when you click Install.</span></div>
+          <label class="switch"><input type="checkbox" data-cfg="app.autoUpdateCheck" id="auto-update" aria-label="Check for updates automatically"><span></span></label>
+        </div>
+        <div class="row">
+          <div class="text"><span class="title">Source code and releases</span><span class="desc">github.com/Dawn-Of-Justice/copresence</span></div>
+          <button class="btn quiet" id="open-releases">Release notes</button>
+          <button class="btn" id="open-repo">Open on GitHub</button>
+        </div>
+      </div>
+    </div>
+    <p class="fine">Claude, Codex, Cursor, Gemini and OpenCode are trademarks of their owners. copresence is independent and is not affiliated with them or with Discord.</p>
+  </section>
+</main>
+
+<script>if (!window.__TAURI__) document.write('<script src="dev/mock.js"><\/script>');</script>
+<script>
+const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const svgIcon = (d) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.innerHTML = d; return s; };
+const ICON = { up: '<path d="M12 19V5M6 11l6-6 6 6"/>', down: '<path d="M12 5v14M6 13l6 6 6-6"/>', remove: '<path d="M6 6l12 12M18 6L6 18"/>', add: '<path d="M12 5v14M5 12h14"/>' };
+
+const AGENT_IMG = { 'claude-code': 'claude-code', codex: 'codex', cursor: 'cursor', gemini: 'gemini' };
+const NAMES = { 'claude-code': 'Claude Code', codex: 'Codex', cursor: 'Cursor', gemini: 'Gemini CLI', opencode: 'OpenCode' };
+const KINDS = [[0, 'Playing'], [3, 'Watching'], [2, 'Listening to'], [5, 'Competing in']];
+const STATE_WORD = { working: 'Working', thinking: 'Thinking', waiting: 'Needs approval', idle: 'Idle', compacting: 'Compacting' };
+const ITEM_LABELS = {
+  project: 'Project name', agents: 'Other agents working', autonomous: 'Autonomous', plan: 'Plan progress',
+  files: 'Files touched', lines: 'Lines written', prs: 'PRs or commits today', streak: 'Day streak',
+  tokens: 'Tokens this session', tokensToday: 'Tokens today', timeToday: 'Agent time today',
+  promptsToday: 'Prompts today', tools: 'Tool calls', model: 'Model',
+};
+let S = null;
+
+const get = (o, path) => path.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
+const patchFor = (path, value) => path.split('.').reverse().reduce((acc, k) => ({ [k]: acc }), value);
+const dur = (ms) => { const m = Math.round(ms / 60000); return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`; };
+const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`; };
+const big = (n) => n >= 1e9 ? (n / 1e9).toFixed(1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
+const clock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? `${h}:${String(m).padStart(2, '0')}` : `${m}`) + `:${String(x).padStart(2, '0')}`; };
+const save = async (patch) => { await invoke('set_config', { patch }); refresh(); };
+
+// ---------- navigation ----------
+document.querySelectorAll('nav .tab').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('nav .tab').forEach((x) => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.page').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab));
+  document.querySelector('main').scrollTop = 0;
+  if (b.dataset.tab === 'crew') loadCrew();
+});
+
+// ---------- simple bound inputs ----------
+document.querySelectorAll('[data-cfg]').forEach((inp) => inp.addEventListener('change', () => {
+  let v = inp.type === 'checkbox' ? inp.checked : inp.value;
+  if (inp.hasAttribute('data-num')) v = Number(v);
+  save(patchFor(inp.dataset.cfg, v));
+}));
+function bindInputs() {
+  document.querySelectorAll('[data-cfg]').forEach((inp) => {
+    if (document.activeElement === inp) return;
+    const v = get(S.config, inp.dataset.cfg);
+    if (inp.type === 'checkbox') inp.checked = !!v; else inp.value = v ?? '';
+  });
+}
+function segmented(box, options, current, onPick) {
+  box.replaceChildren(...options.map(([value, label]) => {
+    const b = el('button', value === current ? 'on' : '', label);
+    b.setAttribute('aria-pressed', value === current);
+    b.onclick = () => onPick(value);
+    return b;
+  }));
+}
+
+// ---------- Status ----------
+let tickStart = null;
+function renderStatus() {
+  const st = S.status, a = st.presence, kind = (KINDS.find(([v]) => v === get(S.config, 'discord.activityType')) || KINDS[0])[1];
+  $('pv-kind').textContent = kind;
+  const live = $('pv-live');
+  if (st.paused) {
+    live.innerHTML = '<span class="dot warn"></span>Paused';
+    $('pv-img').src = 'img/copresence.png'; $('pv-l1').textContent = 'Sharing is paused'; $('pv-l2').textContent = 'Nothing is shown on Discord'; tickStart = null;
+  } else if (!a) {
+    live.innerHTML = '<span class="dot"></span>Not shown';
+    $('pv-img').src = 'img/copresence.png'; $('pv-l1').textContent = 'No agent is working'; $('pv-l2').textContent = 'Your card appears when an agent starts'; tickStart = null;
+  } else {
+    live.innerHTML = '<span class="dot live"></span>On your profile';
+    $('pv-img').src = `img/${AGENT_IMG[a.assets && a.assets.large_image] || 'copresence'}.png`;
+    $('pv-l1').textContent = a.details; $('pv-l2').textContent = a.state;
+    tickStart = a.timestamps && a.timestamps.start;
+  }
+  tick();
+  $('share').checked = !st.paused;
+  const d = st.discord, tag = $('discord-tag');
+  tag.className = 'tag ' + (d.connected ? 'live' : '');
+  tag.textContent = d.connected ? 'Connected' : 'Waiting';
+  $('discord-desc').textContent = d.connected ? `Signed in as ${d.user}` : 'Connects when an agent starts working. Needs the Discord desktop app.';
+
+  const list = $('sessions'); list.replaceChildren();
+  const sessions = [...st.sessions].sort((x, y) => y.lastEventAt - x.lastEventAt);
+  if (!sessions.length) list.append(el('div', 'empty', 'No agents are running. Start a prompt in Claude Code, Codex, Cursor, Gemini or OpenCode.'));
+  for (const s of sessions) {
+    const r = el('div', 'row'), t = el('div', 'text');
+    t.append(el('span', 'title', NAMES[s.agent] || s.agent), el('span', 'desc', `${s.project || 'Unknown folder'}, ${ago(s.lastEventAt)}`));
+    const tag = el('span', 'tag ' + ({ waiting: 'warn', idle: '' }[s.state] ?? 'brand'), STATE_WORD[s.state] || s.state);
+    r.append(t, tag); list.append(r);
+  }
+  const nav = $('nav-state');
+  nav.innerHTML = st.paused ? '<span class="dot warn"></span>Paused' : a ? '<span class="dot live"></span>Sharing' : '<span class="dot"></span>Nothing to share';
+}
+function tick() { $('pv-time').textContent = tickStart ? `${clock(Date.now() - tickStart)} elapsed` : ''; }
+$('share').onchange = async (e) => { await invoke('set_pause', { paused: !e.target.checked }); refresh(); };
+
+// ---------- Card ----------
+function enabledItems() { return (S.config.presence.items || []).filter((x) => S.allItems.includes(x)); }
+function itemText(id) { const p = S.itemPreview[id] || {}; return { text: p.live || p.example || '', example: !p.live }; }
+function saveItems(list) { save({ presence: { items: list } }); }
+
+function renderCard() {
+  const items = enabledItems(), max = S.config.presence.maxItems || 3;
+  const kind = (KINDS.find(([v]) => v === get(S.config, 'discord.activityType')) || KINDS[0])[1];
+  $('cv-kind').textContent = kind;
+  const a = S.status.presence;
+  if (a && !S.status.paused) { $('cv-l1').textContent = a.details; $('cv-img').src = `img/${AGENT_IMG[a.assets && a.assets.large_image] || 'copresence'}.png`; }
+  // preview what Discord would really show: live values only while an agent is running;
+  // with nothing running, fall back to examples so the line isn't empty
+  const anyLive = items.some((id) => (S.itemPreview[id] || {}).live);
+  const shown = items.map((id) => (S.itemPreview[id] || {})[anyLive ? 'live' : 'example']).filter(Boolean).slice(0, max);
+  $('cv-l2').textContent = shown.join(' · ') || 'Pair programming';
+
+  const box = $('order'); box.replaceChildren();
+  if (!items.length) box.append(el('div', 'empty', 'No items yet. Add some below, or the second line will just say "Pair programming".'));
+  items.forEach((id, i) => {
+    const spare = i >= max;
+    if (i === max) box.append(el('div', 'spare-note', 'Used only when an item above has nothing to show'));
+    const r = el('div', 'row' + (spare ? ' spare' : '')), t = el('div', 'text'), it = itemText(id);
+    const sample = el('span', 'desc sample' + (it.example ? ' example' : ''), it.example ? `e.g. ${it.text}` : it.text);
+    t.append(el('span', 'title', ITEM_LABELS[id] || id), sample);
+    const btn = (icon, label, fn, disabled) => { const b = el('button', 'icon-btn'); b.append(svgIcon(ICON[icon])); b.title = label; b.setAttribute('aria-label', `${label}: ${ITEM_LABELS[id]}`); b.disabled = !!disabled; b.onclick = fn; return b; };
+    const move = (d) => { const l = [...items]; [l[i], l[i + d]] = [l[i + d], l[i]]; saveItems(l); };
+    r.append(el('span', 'pos', String(i + 1)), t,
+      btn('up', 'Move up', () => move(-1), i === 0),
+      btn('down', 'Move down', () => move(1), i === items.length - 1),
+      btn('remove', 'Remove', () => saveItems(items.filter((x) => x !== id))));
+    box.append(r);
+  });
+
+  segmented($('max-items'), [[1, '1'], [2, '2'], [3, '3'], [4, '4']], max, (v) => save({ presence: { maxItems: v } }));
+  segmented($('activity-type'), KINDS, get(S.config, 'discord.activityType') ?? 0, (v) => save({ discord: { activityType: v } }));
+
+  const chips = $('chips'); chips.replaceChildren();
+  const rest = S.allItems.filter((x) => !items.includes(x));
+  if (!rest.length) chips.append(el('span', 'fine', 'Every item is already on your card.'));
+  for (const id of rest) {
+    const c = el('button', 'chip'); c.append(svgIcon(ICON.add), document.createTextNode(ITEM_LABELS[id] || id));
+    c.title = itemText(id).text; c.onclick = () => saveItems([...items, id]);
+    chips.append(c);
+  }
+}
+
+// ---------- Stats ----------
+function renderStats() {
+  const t = S.status.today || {};
+  $('s-time').textContent = dur(t.agentMs || 0); $('s-prompts').textContent = t.prompts || 0;
+  $('s-tokens').textContent = big(t.tokens || 0); $('s-streak').textContent = `${S.streak} ${S.streak === 1 ? 'day' : 'days'}`;
+  const max = Math.max(1, ...S.last7.map((x) => x.agentMs));
+  $('chart').replaceChildren(...S.last7.map((x, i) => {
+    const c = el('div', 'col' + (i === 6 ? ' today' : '')), bar = el('div', 'bar');
+    bar.style.height = `${Math.round((x.agentMs / max) * 100)}px`;
+    c.title = `${x.day}: ${dur(x.agentMs)} of agent time, ${x.prompts} prompts`;
+    c.append(bar, el('span', null, i === 6 ? 'Today' : new Date(x.day + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' })));
+    return c;
+  }));
+}
+
+// ---------- Privacy ----------
+function renderPrivacy() {
+  const list = $('projects'); list.replaceChildren();
+  if (!S.projects.length) list.append(el('div', 'empty', 'Folders appear here after an agent works in them.'));
+  for (const p of S.projects) {
+    const r = el('div', 'row'), t = el('div', 'text');
+    t.append(el('span', 'title', p.name), el('span', 'desc path', p.cwd));
+    const seg = el('div', 'seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', `Visibility for ${p.name}`);
+    segmented(seg, [['public', 'Public'], ['private', 'Private'], ['hidden', 'Hidden']], p.mode, async (mode) => { await invoke('set_project_mode', { cwd: p.cwd, mode }); refresh(); });
+    r.append(t, seg); list.append(r);
+  }
+  segmented($('hidden-mode'), [['generic', '"Coding"'], ['invisible', 'Nothing']], get(S.config, 'privacy.hiddenMode') || 'generic', (v) => save({ privacy: { hiddenMode: v } }));
+}
+
+// ---------- Agents ----------
+function renderAgents() {
+  const list = $('agent-list'); list.replaceChildren();
+  for (const a of S.agents) {
+    const r = el('div', 'row'), t = el('div', 'text');
+    t.append(el('span', 'title', a.name), el('span', 'desc path', a.detected ? a.file : 'Not installed on this computer'));
+    r.append(t);
+    if (a.installed) r.append(el('span', 'tag live', 'Reporting'));
+    const sw = el('label', 'switch'), i = el('input'); i.type = 'checkbox'; i.checked = a.installed; i.disabled = !a.detected && !a.installed; i.setAttribute('aria-label', a.name);
+    i.onchange = async () => {
+      $('agent-err').textContent = '';
+      try { const res = await invoke('set_agent', { id: a.id, enabled: i.checked }); if (res && res.warnings && res.warnings.length) $('agent-err').textContent = res.warnings.join(' '); }
+      catch (e) { $('agent-err').textContent = String(e); }
+      refresh();
+    };
+    sw.append(i, el('span')); r.append(sw); list.append(r);
+  }
+}
+
+// ---------- Crew ----------
+function renderCrew() {
+  const c = S.config.crew;
+  $('crew-out').hidden = !!c.enabled;
+  $('crew-in').hidden = !c.enabled;
+  if (c.enabled) $('crew-invite').textContent = `${c.server}#${c.code}`;
+  if (!$('crew-name').value && c.name) $('crew-name').value = c.name;
+}
+async function loadCrew() {
+  if (!S || !S.config.crew.enabled) return;
+  const list = $('crew-members');
+  try {
+    const d = await invoke('crew_members');
+    list.replaceChildren();
+    if (!d.members.length) list.append(el('div', 'empty', 'No one has joined yet. Send them the invite link.'));
+    d.members.forEach((m) => {
+      const r = el('div', 'row'), t = el('div', 'text');
+      t.append(el('span', 'title', m.name), el('span', 'desc', m.online && m.live.length ? m.live.map((x) => `${NAMES[x.agent] || x.agent}: ${x.phrase}`).join(', ') : 'Offline'));
+      r.append(t, el('span', 'tag', `${dur(m.today.agentMs)} today`), el('span', 'tag', `${m.streak}-day streak`));
+      list.append(r);
+    });
+  } catch (e) { list.replaceChildren(el('div', 'empty', `Couldn't reach the relay server. Check the address and your connection.`)); }
+}
+$('crew-go').onclick = async () => {
+  $('crew-err').textContent = '';
+  try { await invoke('crew_join', { server: $('crew-server').value, code: $('crew-code').value || null, name: $('crew-name').value }); await refresh(); loadCrew(); }
+  catch (e) { $('crew-err').textContent = String(e); }
+};
+$('crew-leave').onclick = async () => { await invoke('crew_leave'); refresh(); };
+$('crew-copy').onclick = async () => { await navigator.clipboard.writeText($('crew-invite').textContent); $('crew-copy').textContent = 'Copied'; setTimeout(() => ($('crew-copy').textContent = 'Copy link'), 1500); };
+
+// ---------- General ----------
+function renderGeneral() {
+  $('autostart').checked = S.autostart;
+  $('ver').textContent = `Version ${S.status.version}`;
+  // the shared app's ID is never displayed; the field only ever holds the person's own app ID
+  const id = get(S.config, 'discord.clientId') || '';
+  const own = !!id && id !== S.sharedClientId;
+  if (document.activeElement !== $('own-app')) $('own-app').checked = own || ownAppOpen;
+  $('own-app-row').hidden = !(own || ownAppOpen);
+  if (document.activeElement !== $('client-id')) $('client-id').value = own ? id : '';
+}
+let ownAppOpen = false; // switch turned on, ID not entered yet
+$('autostart').onchange = async (e) => { await invoke('set_autostart', { enabled: e.target.checked }).catch(() => {}); refresh(); };
+$('own-app').onchange = (e) => {
+  ownAppOpen = e.target.checked;
+  if (!e.target.checked) save({ discord: { clientId: S.sharedClientId } });
+  else { renderGeneral(); $('client-id').focus(); }
+};
+$('client-id').onchange = (e) => {
+  const v = e.target.value.trim();
+  if (!v) return;
+  if (!/^\d{15,22}$/.test(v)) { e.target.setCustomValidity('Application IDs are 17 to 20 digits'); e.target.reportValidity(); return; }
+  e.target.setCustomValidity('');
+  save({ discord: { clientId: v } });
+};
+
+// ---------- updates + about ----------
+let U = null;
+function renderUpdate() {
+  if (!U) return;
+  $('about-version').textContent = U.current;
+  const line = $('update-line'), btn = $('update-btn'), bar = $('update-bar');
+  btn.disabled = U.state === 'checking' || U.state === 'installing';
+  bar.hidden = U.state !== 'available';
+  switch (U.state) {
+    case 'available':
+      line.textContent = `Version ${U.version} is ready to install.`;
+      btn.textContent = 'Install update'; btn.className = 'btn primary';
+      $('update-bar-text').textContent = `copresence ${U.version} is available. You're on ${U.current}.`;
+      break;
+    case 'checking': line.textContent = 'Checking for updates…'; btn.textContent = 'Checking…'; btn.className = 'btn'; break;
+    case 'installing': line.textContent = `Installing ${U.version}. copresence will restart.`; btn.textContent = 'Installing…'; btn.className = 'btn'; break;
+    case 'current': line.textContent = `You're up to date. Last checked ${ago(U.checkedAt)}.`; btn.textContent = 'Check for updates'; btn.className = 'btn'; break;
+    case 'error': line.textContent = U.error || "Couldn't check for updates."; btn.textContent = 'Try again'; btn.className = 'btn'; break;
+    default: line.textContent = 'Not checked yet.'; btn.textContent = 'Check for updates'; btn.className = 'btn';
+  }
+}
+async function loadUpdate() { U = await invoke('update_status'); renderUpdate(); }
+async function updateAction() {
+  if (U && U.state === 'available') {
+    U = { ...U, state: 'installing' }; renderUpdate();
+    try { await invoke('install_update'); } catch (e) { await loadUpdate(); }
+  } else {
+    U = { ...(U || {}), state: 'checking' }; renderUpdate();
+    U = await invoke('check_updates'); renderUpdate();
+  }
+}
+$('update-btn').onclick = updateAction;
+$('update-bar-btn').onclick = updateAction;
+$('open-repo').onclick = () => invoke('open_repo', { page: null });
+$('open-releases').onclick = () => invoke('open_repo', { page: 'releases' });
+
+// ---------- loop ----------
+async function refresh() {
+  S = await invoke('get_state');
+  const ban = $('banner');
+  ban.hidden = !S.serverError;
+  ban.textContent = S.serverError ? `copresence can't hear your agents right now: ${S.serverError}` : '';
+  bindInputs(); renderStatus(); renderCard(); renderStats(); renderPrivacy(); renderAgents(); renderCrew(); renderGeneral();
+  loadUpdate();
+}
+refresh();
+setInterval(() => { if (!document.hidden) refresh(); }, 2000);
+setInterval(tick, 1000);
+</script>
+</body>
+</html>

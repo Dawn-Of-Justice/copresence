@@ -1,0 +1,62 @@
+# Release: push a version tag (git tag v0.2.0 && git push origin v0.2.0).
+# Builds the Windows installer, signs the update with the key from repository secrets, and publishes
+# a GitHub Release with the installer + latest.json. Installed apps find it within 6 hours (or when
+# someone clicks "Check for updates") and offer to install it.
+#
+# Repository secrets (Settings → Secrets and variables → Actions), both from 1Password item
+# "copresence update signing key" in vault "Dev & Projects":
+#   TAURI_SIGNING_PRIVATE_KEY           = the "private key" field
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  = the "password" field
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      - name: Use the tag as the app version
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          node -e "const f='app/src-tauri/tauri.conf.json';const c=require('./'+f);c.version='$VERSION';require('fs').writeFileSync(f,JSON.stringify(c,null,2)+'\n')"
+          sed -i "0,/^version = \".*\"/s//version = \"$VERSION\"/" app/src-tauri/Cargo.toml
+          echo "Building copresence $VERSION"
+
+      - name: Install the Tauri CLI
+        working-directory: app
+        run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: app
+          tagName: ${{ github.ref_name }}
+          releaseName: copresence ${{ github.ref_name }}
+          releaseBody: Download the installer below. If you already have copresence, it will offer this update by itself.
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
+          args: --config src-tauri/tauri.release.conf.json

@@ -1,0 +1,32 @@
+{
+  "name": "copresence",
+  "version": "0.1.0",
+  "description": "Discord Rich Presence for AI coding agents — Claude Code, Codex, Cursor, Gemini CLI and OpenCode — with live agent status.",
+  "type": "module",
+  "bin": {
+    "copresence": "bin/copresence.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "server",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.js\"",
+    "crew-server": "node server/crew-server.js"
+  },
+  "keywords": [
+    "discord",
+    "rich-presence",
+    "claude-code",
+    "codex",
+    "cursor",
+    "gemini-cli",
+    "opencode"
+  ],
+  "license": "MIT"
+}

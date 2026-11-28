@@ -1,0 +1,9 @@
+node_modules/
+app/src-tauri/target/
+app/src-tauri/target-dist/
+app/src-tauri/gen/
+
+# never commit signing keys or local secrets
+*.key
+.env
+.env.*

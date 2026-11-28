@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "copresence",
+  "version": "0.1.0",
+  "identifier": "dev.copresence.desktop",
+  "build": {
+    "frontendDist": "../ui"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": true,
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "shortDescription": "Discord status for AI coding agents",
+    "longDescription": "Shows what Claude Code, Codex, Cursor, Gemini CLI and OpenCode are doing as your Discord status.",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ5MkE2RUYxREZCMjk1MkMKUldRc2xiTGY4VzRxMlJSL0U1emZVQ2wySzB4QklRUUJYMEVON3hmck1sNEg5QWNSdDdFdlhScHUK",
+      "endpoints": [
+        "https://github.com/Dawn-Of-Justice/copresence/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  }
+}
