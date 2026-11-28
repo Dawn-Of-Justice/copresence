@@ -692,6 +692,9 @@ async function refresh() {
   loadUpdate();
 }
 refresh();
+// open a tab from the address (#card, #privacy, ...); used for docs screenshots
+const startTab = document.querySelector(`nav .tab[data-tab="${location.hash.slice(1)}"]`);
+if (startTab) startTab.click();
 setInterval(() => { if (!document.hidden) refresh(); }, 2000);
 setInterval(tick, 1000);
 </script>

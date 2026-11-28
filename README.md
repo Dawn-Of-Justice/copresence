@@ -1,133 +1,112 @@
-# copresence
+<p align="center">
+  <img src="assets/copresence.svg" width="88" alt="copresence logo">
+</p>
 
-Discord Rich Presence for AI coding agents. One small background process covers **Claude Code, Codex, Cursor, Gemini CLI and OpenCode**, and shows what your agent is doing right now, not just that an editor is open.
+<h1 align="center">copresence</h1>
+
+<p align="center">
+  Show what your AI coding agent is doing as your Discord status.<br>
+  Claude Code, Codex, Cursor, Gemini CLI and OpenCode, in one small tray app.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Dawn-Of-Justice/copresence/releases/latest"><b>Download for Windows</b></a>
+  ·
+  <a href="#build-from-source">Build from source</a>
+  ·
+  <a href="CONTRIBUTING.md">Contribute</a>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/status.png" width="760" alt="The copresence window showing the live Discord card: Claude Code, Editing code, +1 agent active, Plan 3/7, 6 files">
+</p>
+
+## What your friends see
 
 ```
 Playing Coding with AI
 Claude Code · Running tests
-+1 agent active · Autonomous · 12-day streak
++1 agent active · Plan 3/7 · 3-day streak
 23:41 elapsed
 ```
 
-## What it shows
+The first line is the agent and what it's doing right now: thinking, editing code, running tests, building, waiting for your approval, or idle. It updates by itself. The second line is yours to build from these items:
 
-- **Live agent status:** Thinking, Editing code, Running tests, Building, Installing packages, Using git, Reading code, Researching, Delegating to subagents, Waiting for approval, Idle · waiting for input.
-- **Autonomous:** shown when the agent has been working on one prompt for 5+ minutes without you.
-- **Several agents at once:** the card says "+2 agents active" and rotates between them. An agent waiting for approval is always shown first.
-- **Stats:** a day streak, PRs and commits made today (detected from `git commit` / `gh pr create`), files touched, and tokens used (Claude Code and Codex).
-- **Crew (opt-in):** friends see each other's live agents and a daily leaderboard in the terminal or on a web page.
-- **Private by default:** no project names, file names or commands are shown unless you allow them for a project.
+| Item | Looks like | | Item | Looks like |
+|---|---|---|---|---|
+| Project name | In my-app | | Day streak | 12-day streak |
+| Other agents working | +1 agent active | | Tokens this session | 48.2k tokens |
+| Autonomous | Autonomous | | Tokens today | 1.2M tokens today |
+| Plan progress | Plan 3/7 | | Agent time today | 5h 4m today |
+| Files touched | 6 files | | Prompts today | 42 prompts today |
+| Lines written | +120 −30 lines | | Tool calls | 87 tool calls |
+| PRs or commits today | 1 PR today | | Model | Opus 5.5 |
 
-## Resource use
+<p align="center">
+  <img src="docs/screenshots/card.png" width="640" alt="The Card tab: a preview of the Discord card and the ordered list of second-line items">
+</p>
 
-copresence is designed to cost close to nothing:
+## Private by default
 
-| | How | Cost |
-|---|---|---|
-| Claude Code tool events | Native `http` hooks POST straight to the daemon | **No process spawned**, ~3 ms |
-| Codex / Cursor / Gemini tool events | A shim that runs `curl` | ~30 ms, no Node |
-| Session start / prompt submit | Small Node hook client (wakes the daemon if it's asleep) | ~110 ms, once per prompt |
-| OpenCode | In-process plugin, fire-and-forget `fetch` | ~0 |
-| Daemon | Event-driven: no polling. It wakes only when the status would change, and Discord renders the elapsed time itself | ~0% CPU, ~60 MB RAM while you code (≈50 MB of that is Node itself) |
-| When you stop | The daemon exits after 10 idle minutes and releases the Discord pipe | **0** |
+Your card never names a project, file or command unless you allow it. Set each project to **Public**, **Private** or **Hidden** (shows only "Coding"), or pause sharing from the tray at any time. Stats are counted on your computer and never sent anywhere.
 
-Discord updates are batched and sent at most once every 4 seconds, and only when the text actually changes. There are no dependencies.
+<p align="center">
+  <img src="docs/screenshots/privacy.png" width="640" alt="The Privacy tab with per-project Public, Private and Hidden settings">
+</p>
 
-## Setup
+## Light on your computer
 
-Requires Node 20+ and the **Discord desktop app**. Discord in a browser has no Rich Presence.
+- One native process: about **3–5 MB** of memory in the tray, a 2 MB installer, no Node.js or runtime to install.
+- Nothing polls. The app sleeps until an agent does something, and Discord counts the elapsed time on its own.
+- The settings window is created when you open it and closed completely when you close it.
+- Claude Code reports over native HTTP hooks; Codex, Cursor and Gemini use a tiny `curl` call. No process is started for most events.
 
-```sh
-npm i -g copresence          # or clone this repo and `npm link`
-```
+## Install
 
-1. `copresence install` adds hooks for every agent it finds. Use `--dry-run` to preview, or `--only claude-code,codex` to pick agents.
-2. Restart your agents. The daemon starts by itself on your next prompt.
+1. Download the installer from [the latest release](https://github.com/Dawn-Of-Justice/copresence/releases/latest) and run it. It installs for your user account, no admin needed.
+2. Open copresence, go to **Agents**, and turn on the agents you use. copresence adds its hooks to each agent's settings and backs the file up first.
+3. Restart your agents and keep the **Discord desktop app** open (Discord in a browser can't show activity).
 
-That's it. Your profile shows "Playing **Coding with AI**" with the agent's icon. You don't need a Discord developer account.
+Then send a prompt. Your card appears within a few seconds.
 
-Check everything with `copresence doctor`. See what's live with `copresence status`.
+> If your card doesn't show up, check Discord → User Settings → **Activity Privacy** → "Share your detected activities with others", and make sure your status isn't Invisible.
 
-**Optional: your own Discord app.** For a custom "Playing ___" name or your own images, create an app at https://discord.com/developers/applications. Under *Rich Presence → Art Assets*, upload images keyed `claude-code`, `codex`, `cursor`, `gemini`, `opencode`, `copresence`, then run `copresence setup --client-id <APPLICATION_ID>`. To switch back to the shared app, run `copresence setup --reset`.
+**Updates:** copresence checks for new versions at start and every 6 hours, and installs one only when you click **Install**. Every update is signed, and the app rejects any update without the project's signature.
 
-> Use a global install (`npm i -g` or `npm link`), not `npx`. The hooks point at the installed files, and npx's cache can move.
+## Supported agents
 
-## Privacy
-
-| Command | Effect |
+| Agent | How it reports |
 |---|---|
-| `copresence privacy public my-oss-project` | Show this project's name and file names |
-| `copresence privacy hide client-work` | Mask this project (shows only "Coding") |
-| `copresence privacy mode invisible` | Hidden projects aren't shown at all |
-| `copresence privacy projects on` / `files on` | Show names for every project |
-| `copresence privacy commands on` | Show the program name (`Running cargo`), never the full command |
+| Claude Code | HTTP hooks in `~/.claude/settings.json` |
+| Codex | Lifecycle hooks in `~/.codex/config.toml` (your `notify` setting is left alone) |
+| Cursor | Observe-only hooks in `~/.cursor/hooks.json`, so copresence can never block a command |
+| Gemini CLI | Hooks in `~/.gemini/settings.json` |
+| OpenCode | A small plugin in `~/.config/opencode/plugins/` |
 
-Entries match a folder name (`client-work`) or an absolute path prefix (`C:\work\clients`). Crew sharing uses the same sanitized text Discord shows, never more.
+Turning an agent off in copresence removes only copresence's own entries.
 
 ## Crew
 
-Run the relay anywhere (a VPS, Fly, Render, a Raspberry Pi):
+Optionally share your live status with friends and see a daily leaderboard. Crew members see exactly the text on your Discord card and nothing more. It needs a small relay server, which you can host yourself: `node server/crew-server.js`. See [docs/node-cli.md](docs/node-cli.md#crew).
+
+## Build from source
+
+You need Rust (stable), Node.js 20+ (only for the Tauri CLI) and, on Windows, the Visual Studio C++ Build Tools.
 
 ```sh
-PORT=8787 SAVE_FILE=./crews.json node server/crew-server.js
+git clone https://github.com/Dawn-Of-Justice/copresence
+cd copresence/app
+npm install
+npx tauri dev       # run it
+npx tauri build     # make the installer
 ```
 
-```sh
-copresence crew create --server https://relay.example.com --name sam
-# share the printed join line with friends:
-copresence crew join https://relay.example.com#k3f9x8q2abcd --name alex
-copresence crew            # live table + today's leaderboard
-```
+Run the tests with `cargo test` in `app/src-tauri` and `npm test` in the repository root. [CONTRIBUTING.md](CONTRIBUTING.md) explains the project layout and how releases work.
 
-Each crew also gets a web leaderboard at `https://relay.example.com/c/<code>`. The crew code is the shared secret. Each member's slot is protected by a private token that never leaves their machine (the server stores only its hash).
+A command-line version that runs on Node.js is also included; see [docs/node-cli.md](docs/node-cli.md).
 
-## How each agent is hooked
+## License
 
-| Agent | Mechanism | Config touched |
-|---|---|---|
-| Claude Code | `command` hook for SessionStart / UserPromptSubmit, `http` hooks for everything else | `~/.claude/settings.json` |
-| Codex | `[features] hooks = true` + inline `[[hooks.*]]` (`async = true` for tool events) | `~/.codex/config.toml` (your `notify` is left alone) |
-| Cursor | Observe-only hooks plus `beforeSubmitPrompt`. Never permission hooks, so copresence can't block a command | `~/.cursor/hooks.json` |
-| Gemini CLI | `hooks` in settings (BeforeTool/AfterTool/BeforeAgent/…) | `~/.gemini/settings.json` |
-| OpenCode | Global plugin | `~/.config/opencode/plugins/copresence.js` |
+[MIT](LICENSE)
 
-Every edit is backed up to `~/.copresence/backups/` first. Only entries containing `copresence` are ever added or removed, and `copresence uninstall` puts files back the way they were.
-
-**Confidence notes:** The Claude Code, Cursor and Gemini CLI integrations follow the current official hook docs. Codex's lifecycle hooks are documented, but their payload fields aren't, so copresence assumes the Claude-compatible fields (`session_id`, `tool_name`, `tool_input`, …). The OpenCode event names follow OpenCode's plugin API but couldn't be checked against current docs. Gemini CLI has been superseded by Antigravity CLI. If an agent's status looks wrong, run `copresence status` and open an issue with what you see.
-
-## Commands
-
-```
-copresence setup [--client-id|--reset] copresence status [--json]
-copresence install [--only] [--dry-run]  copresence stats
-copresence uninstall [--only]         copresence doctor
-copresence start | stop | restart     copresence privacy …
-copresence crew …                     copresence config
-```
-
-Files live in `~/.copresence/`: `config.json`, `stats.json`, `daemon.log`, `bin/` (the hook shim) and `backups/`.
-
-## Architecture
-
-```
-agents ──hooks──▶ http://127.0.0.1:47873/v1/hook/<agent> ──▶ daemon
-                    (http / curl / node / plugin)            │ normalize → session state machine
-                                                             │ → presence builder (pure, returns "next change at")
-                                                             ├──▶ Discord IPC pipe (own client, no deps)
-                                                             └──▶ crew relay (opt-in, sanitized)
-```
-
-The daemon accepts only local, non-browser requests: any request with an `Origin` header or a foreign `Host` is rejected. That blocks web pages from spoofing your status.
-
-## Development
-
-```sh
-npm test    # unit + end-to-end (real daemon, fake Discord pipe, temp configs)
-copresence daemon --foreground
-```
-
-The shared Discord app's images are in `assets/`. The agent logos come from [Simple Icons](https://simpleicons.org) (CC0), drawn in white on a solid background at 1024 px.
-
-## Trademarks
-
-Claude, Codex, Cursor, Gemini and OpenCode are trademarks of their respective owners (Anthropic, OpenAI, Anysphere, Google and the OpenCode project). Their logos appear only to show which tool you're using. copresence is an independent project, not affiliated with or endorsed by any of them, or by Discord.
+Claude, Codex, Cursor, Gemini and OpenCode are trademarks of their respective owners (Anthropic, OpenAI, Anysphere, Google and the OpenCode project), and Discord is a trademark of Discord Inc. Their logos are shown only to tell you which tool is running. copresence is an independent project, not affiliated with or endorsed by any of them. Agent logos come from [Simple Icons](https://simpleicons.org) (CC0).

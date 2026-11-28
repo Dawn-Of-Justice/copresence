@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest an idea, a new status-line item, or support for another agent
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like copresence to do?
+      description: Describe what you're trying to do and why. Examples of how the card should read help a lot.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you've tried or considered?
+  - type: checkboxes
+    id: promises
+    attributes:
+      label: copresence's ground rules
+      options:
+        - label: This keeps private things (project names, files, commands) off the card unless the person allows it
+        - label: This doesn't need copresence to poll or run heavy work in the background
