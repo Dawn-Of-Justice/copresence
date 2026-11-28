@@ -359,9 +359,9 @@
   <!-- ================= General ================= -->
   <section class="page" id="general">
     <h1>General</h1>
-    <p class="lede">copresence lives in the system tray. Closing this window doesn't stop it.</p>
+    <p class="lede" id="general-lede">copresence lives in the system tray. Closing this window doesn't stop it.</p>
     <div class="group">
-      <div class="row"><div class="text"><span class="title">Start with Windows</span><span class="desc">Otherwise open copresence from the Start menu after a restart</span></div><label class="switch"><input type="checkbox" id="autostart" aria-label="Start with Windows"><span></span></label></div>
+      <div class="row"><div class="text"><span class="title">Start at login</span><span class="desc" id="autostart-desc">Otherwise open copresence from the Start menu after a restart</span></div><label class="switch"><input type="checkbox" id="autostart" aria-label="Start at login"><span></span></label></div>
     </div>
     <div class="section">
       <h2>Advanced</h2>
@@ -625,7 +625,16 @@ $('crew-leave').onclick = async () => { await invoke('crew_leave'); refresh(); }
 $('crew-copy').onclick = async () => { await navigator.clipboard.writeText($('crew-invite').textContent); $('crew-copy').textContent = 'Copied'; setTimeout(() => ($('crew-copy').textContent = 'Copy link'), 1500); };
 
 // ---------- General ----------
+// where the app lives and how to open it again differ per OS (the platform comes from Rust)
+const PLATFORM_TEXT = {
+  windows: { lede: "copresence lives in the system tray. Closing this window doesn't stop it.", reopen: 'Otherwise open copresence from the Start menu after a restart' },
+  macos: { lede: "copresence lives in the menu bar. Closing this window doesn't stop it.", reopen: 'Otherwise open copresence from Applications after a restart' },
+  linux: { lede: "copresence lives in the system tray. Closing this window doesn't stop it.", reopen: 'Otherwise open copresence from your app menu after a restart' },
+};
 function renderGeneral() {
+  const pt = PLATFORM_TEXT[S.platform] || PLATFORM_TEXT.windows;
+  $('general-lede').textContent = pt.lede;
+  $('autostart-desc').textContent = pt.reopen;
   $('autostart').checked = S.autostart;
   $('ver').textContent = `Version ${S.status.version}`;
   // the shared app's ID is never displayed; the field only ever holds the person's own app ID

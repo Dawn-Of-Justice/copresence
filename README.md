@@ -6,11 +6,11 @@
 
 <p align="center">
   Show what your AI coding agent is doing as your Discord status.<br>
-  Claude Code, Codex, Cursor, Gemini CLI and OpenCode, in one small tray app.
+  Claude Code, Codex, Cursor, Gemini CLI and OpenCode, in one small tray app for Windows, macOS and Linux.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Dawn-Of-Justice/copresence/releases/latest"><b>Download for Windows</b></a>
+  <a href="https://github.com/Dawn-Of-Justice/copresence/releases/latest"><b>Download</b></a>
   ·
   <a href="#build-from-source">Build from source</a>
   ·
@@ -63,15 +63,18 @@ Your card never names a project, file or command unless you allow it. Set each p
 
 ## Install
 
-1. Download the installer from [the latest release](https://github.com/Dawn-Of-Justice/copresence/releases/latest) and run it. It installs for your user account, no admin needed.
+1. Download copresence for your system from [the latest release](https://github.com/Dawn-Of-Justice/copresence/releases/latest):
+   - **Windows:** the `-setup.exe` installer. It installs for your user account, no admin needed.
+   - **macOS** (Apple silicon and Intel): the `.dmg`. Open it and drag copresence to Applications. The app isn't notarized by Apple yet, so the first time, right-click copresence in Applications, choose **Open**, then **Open** again. If macOS offers no Open button (macOS 15 and later), go to System Settings → Privacy & Security and click **Open Anyway**. copresence lives in the menu bar and has no Dock icon.
+   - **Linux** (x86_64): the `.AppImage` (make it executable with `chmod +x`, then run it) or, on Debian and Ubuntu, the `.deb` (`sudo apt install ./copresence_*_amd64.deb`). The tray icon needs AppIndicator support, which KDE Plasma and Ubuntu have built in; on other GNOME desktops, install the "AppIndicator and KStatusNotifierItem Support" extension. Without a tray, start copresence again to open its window.
 2. Open copresence, go to **Agents**, and turn on the agents you use. copresence adds its hooks to each agent's settings and backs the file up first.
-3. Restart your agents and keep the **Discord desktop app** open (Discord in a browser can't show activity).
+3. Restart your agents and keep the **Discord desktop app** open (Discord in a browser can't show activity). On Linux, the Flatpak and Snap versions of Discord work too.
 
 Then send a prompt. Your card appears within a few seconds.
 
 > If your card doesn't show up, check Discord → User Settings → **Activity Privacy** → "Share your detected activities with others", and make sure your status isn't Invisible.
 
-**Updates:** copresence checks for new versions at start and every 6 hours, and installs one only when you click **Install**. Every update is signed, and the app rejects any update without the project's signature.
+**Updates:** copresence checks for new versions at start and every 6 hours, and installs one only when you click **Install**. Every update is signed, and the app rejects any update without the project's signature. On Linux, the AppImage updates itself; the `.deb` asks for your password to install an update.
 
 ## Supported agents
 
@@ -91,7 +94,7 @@ Optionally share your live status with friends and see a daily leaderboard. Crew
 
 ## Build from source
 
-You need Rust (stable), Node.js 20+ (only for the Tauri CLI) and, on Windows, the Visual Studio C++ Build Tools.
+You need Rust (stable), Node.js 20+ (only for the Tauri CLI) and your system's [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/): the Visual Studio C++ Build Tools on Windows, the Xcode command line tools on macOS, and WebKitGTK plus `libayatana-appindicator3-dev` on Linux.
 
 ```sh
 git clone https://github.com/Dawn-Of-Justice/copresence
